@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIGAP Pack Station 3D</title>
+<meta name="claude:search" content="Model 3D interaktif stasiun wrapping SIGAP Pack Station bergaya software CAD seperti Autodesk Inventor, dengan model berwarna (rangka dan turntable merah, tiang perak, pedal kuning), view cube berpenunjuk arah mata angin, grid dan skala dalam milimeter. Pengguna bisa mengatur tinggi platform scissor lift dan menekan tombol Wrap untuk melihat animasi kardus dimuat, dibungkus bubble wrap tiga lapis, sensor menyala, film dipotong, lalu selesai.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef0f3,#15181c);--panel:light-dark(#ffffff,#1e2228);--line:light-dark(#d5d9df,#323840);--ink:light-dark(#1d2229,#e6e9ed);--mute:light-dark(#5d6672,#9aa3ae);--acc:#c8242a;--vp1:light-dark(#f1f4f7,#2c323a);--vp2:light-dark(#b7c0ca,#121519)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:0}
+header h1 small{font-weight:400;color:var(--mute);margin-left:6px}
+.tb{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.tb button,.pre button{min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.tb button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.go{background:var(--acc)!important;color:#fff;border-color:var(--acc)!important;font-weight:600}
+.tb button:disabled,.go:disabled{opacity:.45;cursor:default}
+</style>
+<header>
+  <h1>SIGAP Pack Station <small>Assembly 3D · satuan mm</small></h1>
+  <div class="tb">
+    <button id="bWrap" class="go">▶ Wrap</button>
+    <button id="bReset">Reset</button>
+    <button id="bDim" aria-pressed="true">Dimensi</button>
+    <button data-v="iso">Iso</button>
+    <button data-v="top">Atas</button>
+    <button data-v="front">Depan (S)</button>
+    <button data-v="right">Kanan (T)</button>
+  </div>
+</header>
+
+<style>
+.app{display:grid;grid-template-columns:250px minmax(0,1fr) 280px;height:calc(100vh - 53px);min-height:560px}
+aside{background:var(--panel);overflow:auto;padding:12px}
+#tree{border-right:1px solid var(--line)}#ctrl{border-left:1px solid var(--line)}
+aside h2{font-size:12px;font-weight:600;color:var(--mute);margin:4px 0 8px}
+#parts{list-style:none;margin:0;padding:0}
+#parts button{display:flex;gap:8px;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:5px;min-height:34px;align-items:center}
+#parts button:hover{background:var(--bg)}
+#parts button.on{background:color-mix(in srgb,#4f8fff 18%,transparent)}
+#parts .ic{width:10px;height:10px;border:1.5px solid var(--mute);border-radius:2px;flex:none}
+#parts .id{margin-left:auto;color:var(--mute);font-size:12px}
+#props{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:6px;font-size:13px}
+#props b{display:block;margin-bottom:4px}
+#props p{margin:2px 0;color:var(--mute)}
+</style>
+<main class="app">
+<aside id="tree">
+  <h2>Model browser</h2>
+  <ul id="parts"></ul>
+  <div id="props"><b>Pilih komponen</b><p>Klik nama di daftar atau klik bagian model di layar.</p></div>
+</aside>
+
+<style>
+#vpw{position:relative;background:linear-gradient(var(--vp1),var(--vp2));overflow:hidden}
+#vp{position:absolute;inset:0;touch-action:none}
+#vc{position:absolute;top:10px;right:10px;width:120px;height:120px;cursor:pointer}
+#stat{position:absolute;top:10px;left:10px;padding:6px 10px;border-radius:6px;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);font-weight:600}
+#scale{position:absolute;left:12px;bottom:34px;font-size:12px}
+#sbar{height:8px;border:2px solid var(--ink);border-top:0;margin-bottom:3px;width:100px}
+#legend{position:absolute;left:12px;right:12px;bottom:8px;font-size:12px;color:var(--mute)}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+</style>
+<section id="vpw">
+  <div id="vp"></div>
+  <div id="load">Memuat model 3D…</div>
+  <div id="vc" title="View cube: klik sisi untuk pindah sudut pandang"></div>
+  <div id="stat">Siap</div>
+  <div id="scale"><div id="sbar"></div><span id="slab">500 mm</span> (pada titik fokus)</div>
+  <div id="legend">Grid 100 mm, garis tebal tiap 1000 mm · +X = Timur, −Z = Utara, +Y = atas · Operator berdiri di sisi Selatan</div>
+</section>
+
+<style>
+#ctrl section{margin-bottom:16px}
+.hv{display:flex;align-items:baseline;gap:6px}
+.hv strong{font-size:28px;font-weight:650}
+input[type=range]{width:100%;height:36px;accent-color:var(--acc)}
+.pre{display:flex;flex-wrap:wrap;gap:6px}
+.pre button{flex:1;font-size:13px;padding:6px 8px}
+#steps{list-style:none;margin:0;padding:0;counter-reset:s}
+#steps li{counter-increment:s;display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);color:var(--mute)}
+#steps li::before{content:counter(s);width:24px;height:24px;flex:none;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:12px}
+#steps li.now{color:var(--ink);font-weight:600}#steps li.now::before{border-color:var(--acc);color:var(--acc)}
+#steps li.done{color:var(--ink)}#steps li.done::before{content:"✓";background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px;margin:0}
+.dl dt{color:var(--mute)}.dl dd{margin:0;text-align:right}
+.note{font-size:12px;color:var(--mute);margin-top:8px}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);height:auto}#vpw{height:62vh;min-height:380px;order:-1}#tree,#ctrl{border:0;border-top:1px solid var(--line)}}
+</style>
+<aside id="ctrl">
+  <section>
+    <h2>Tinggi platform (scissor lift)</h2>
+    <div class="hv"><strong id="hval">400</strong> mm dari lantai</div>
+    <input id="hrng" type="range" min="150" max="600" step="10" value="400" aria-label="Tinggi platform dalam milimeter">
+    <div class="pre">
+      <button data-h="150">Muat 150</button>
+      <button data-h="400">Kerja 400</button>
+      <button data-h="600">Maks 600</button>
+    </div>
+    <p class="note">150 mm = sejajar palet dan roller. Saat Wrap ditekan, platform turun ke 150 untuk memuat kardus, lalu naik lagi ke tinggi yang kamu pilih.</p>
+  </section>
+  <section>
+    <h2>Urutan animasi Wrap</h2>
+    <ol id="steps">
+      <li>Box muncul dan dimuat</li>
+      <li>Wrap 3 lapis</li>
+      <li>Sensor nyala</li>
+      <li>Potong wrap</li>
+      <li>Selesai</li>
+    </ol>
+  </section>
+  <section>
+    <h2>Dimensi utama</h2>
+    <dl class="dl">
+      <dt>Keseluruhan (P × L × T)</dt><dd>2190 × 1800 × 1900</dd>
+      <dt>Turntable</dt><dd>Ø 1000</dd>
+      <dt>Tinggi platform</dt><dd>150–600</dd>
+      <dt>Rangka dasar</dt><dd>1200 × 1200</dd>
+      <dt>Roll bubble wrap</dt><dd>Ø 150 × 1000</dd>
+      <dt>Jembatan roller</dt><dd>750 × 700, tinggi 150</dd>
+      <dt>Kardus contoh</dt><dd>600 × 600 × 800</dd>
+    </dl>
+    <p class="note">Semua dimensi dalam mm dan merupakan usulan desain awal. Palet dan kardus hanya konteks, bukan bagian produk.</p>
+  </section>
+</aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+if(!window.THREE||!THREE.OrbitControls){$('load').textContent='Library 3D gagal dimuat. Coba muat ulang halaman.';}
+else{
+$('load').remove();
+const vp=$('vp');
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+vp.appendChild(R.domElement);
+const S=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(35,1,10,40000);
+const ctl=new THREE.OrbitControls(cam,R.domElement);
+ctl.enableDamping=true;ctl.dampingFactor=.12;ctl.maxPolarAngle=Math.PI*.495;ctl.minDistance=600;ctl.maxDistance=16000;
+S.add(new THREE.HemisphereLight(0xffffff,0x80868e,.95));
+const dl=new THREE.DirectionalLight(0xffffff,.6);dl.position.set(2500,4500,3500);S.add(dl);
+const dl2=new THREE.DirectionalLight(0xffffff,.25);dl2.position.set(-3000,2000,-2000);S.add(dl2);
+
+// ---------- materials & helpers ----------
+const M={
+ steel:new THREE.MeshStandardMaterial({color:0xb3b7bd,metalness:.25,roughness:.55}),
+ dark:new THREE.MeshStandardMaterial({color:0x80858c,metalness:.2,roughness:.6}),
+ light:new THREE.MeshStandardMaterial({color:0xd0d2d5,roughness:.75}),
+ wood:new THREE.MeshStandardMaterial({color:0xc2c2c0,roughness:.9}),
+ film:new THREE.MeshStandardMaterial({color:0xe6f1ff,transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false,roughness:.25}),
+ sel:new THREE.MeshStandardMaterial({color:0x7fb0ff,roughness:.5,emissive:0x1e4fa8,emissiveIntensity:.35})
+};
+const edgeM=new THREE.LineBasicMaterial({color:0x2a2e33,transparent:true,opacity:.3});
+const parts={},pickables=[];
+function mk(g,mat,x,y,z,parent,p){const m=new THREE.Mesh(g,mat);m.position.set(x,y,z);m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,30),edgeM));(parent||S).add(m);if(p){m.userData.part=p;m.userData.mat=mat;(parts[p]=parts[p]||[]).push(m);pickables.push(m);}return m;}
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const C=(r,h,s=40)=>new THREE.CylinderGeometry(r,r,h,s);
+const G=()=>new THREE.Group();
+
+const INFO={
+ base:['Rangka dasar','1200 × 1200 × 40 mm, rel 60 × 30, 4 kaki leveling','—'],
+ scissor:['Scissor lift + aktuator','Lengan 1000 mm (2 pasang), tinggi platform 150–600 mm','#7'],
+ deck:['Dek lift','1100 × 1100 × 30 mm','#7'],
+ motor:['Motor penggerak','Ø120 × 60 mm, start/stop lewat pedal','#2'],
+ bearing:['Slewing bearing','Ø400 × 20 mm, beban ≥ 225 kg','#6'],
+ table:['Turntable','Ø1000 × 20 mm + karet anti-slip 3 mm','#6'],
+ sensor:['Sensor hall + magnet','Sensor 30 × 40 × 40 mm di dek, magnet di tepi turntable','#3'],
+ mast:['Tiang','80 × 80 × 1900 mm, pelat dasar 300 × 300 mm','#8'],
+ clamp:['Lengan penjepit','Lengan 720 mm, pad Ø220 mm, naik-turun di tiang','#8'],
+ panel:['Panel kontrol','220 × 160 × 60 mm, display lapis + LED, tinggi 1500 mm','#3'],
+ rollstand:['Dudukan roll vertikal','Tiang 60 × 60 × 1750 mm, carriage ikut tinggi platform','#4'],
+ roll:['Roll bubble wrap','Ø150 × 1000 mm','#4'],
+ cutter:['Pisau potong','Bilah 840 mm, bergeser memotong film','#17'],
+ roller:['Jembatan roller','750 × 700 mm, tinggi 150 mm, 8 roller Ø50','#11'],
+ pedal:['Pedal kaki','160 × 260 mm','#2'],
+ pallet:['Palet (konteks)','1000 × 1200 × 144 mm, bukan bagian produk','—'],
+ box:['Kardus contoh','600 × 600 × 800 mm','—']
+};
+
+// ---------- floor, grid, north arrow, ruler ----------
+const g1=new THREE.GridHelper(9000,90,0x9aa1a9,0x9aa1a9);g1.material.transparent=true;g1.material.opacity=.28;S.add(g1);
+const g2=new THREE.GridHelper(9000,9,0x6c737b,0x6c737b);g2.position.y=.5;g2.material.transparent=true;g2.material.opacity=.6;S.add(g2);
+
+function label(t,h=70,opt={}){
+ const c=document.createElement('canvas');c.width=640;c.height=112;const x=c.getContext('2d');
+ const tex=new THREE.CanvasTexture(c);tex.anisotropy=4;
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));s.renderOrder=20;
+ s.userData.set=t=>{x.clearRect(0,0,640,112);x.font='600 54px "Segoe UI",system-ui,sans-serif';const w=Math.min(620,x.measureText(t).width+36);
+  if(!opt.bare){x.fillStyle='rgba(255,255,255,.92)';x.strokeStyle='#3a4048';x.lineWidth=3;x.beginPath();x.roundRect?x.roundRect(320-w/2,14,w,84,14):x.rect(320-w/2,14,w,84);x.fill();x.stroke();}
+  x.fillStyle=opt.color||'#1d2229';x.textAlign='center';x.textBaseline='middle';x.fillText(t,320,58);tex.needsUpdate=true;};
+ s.userData.set(t);s.scale.set(h*640/112,h,1);return s;}
+
+// north arrow on floor (west-north corner)
+{const sh=new THREE.Shape();sh.moveTo(0,260);sh.lineTo(110,-60);sh.lineTo(0,-10);sh.lineTo(-110,-60);sh.closePath();
+ const a=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshBasicMaterial({color:0x2b3036,side:THREE.DoubleSide}));
+ a.rotation.x=-Math.PI/2;a.position.set(-2900,2,-1700);S.add(a);
+ const l=label('U · Utara',90);l.position.set(-2900,160,-2080);S.add(l);}
+// floor ruler 1000 mm in 100 mm steps
+{for(let i=0;i<10;i++){const m=new THREE.Mesh(B(100,4,40),new THREE.MeshBasicMaterial({color:i%2?0xffffff:0x2b3036}));m.position.set(-1450+i*100,2,1500);S.add(m);}
+ [[-1500,'0'],[-1000,'500'],[-500,'1000 mm']].forEach(([x,t])=>{const l=label(t,60,{bare:true});l.position.set(x,60,1590);S.add(l);});}
+
+// ---------- base frame & feet ----------
+for(const z of[-570,570])mk(B(1200,30,60),M.steel,0,25,z,null,'base');
+for(const x of[-570,570])mk(B(60,30,1080),M.steel,x,25,0,null,'base');
+for(const x of[-570,570])for(const z of[-570,570])mk(C(30,10,24),M.dark,x,5,z,null,'base');
+
+// ---------- scissor ----------
+const bars=[];
+for(const z of[-450,450])for(const s of[1,-1]){const m=mk(B(1000,24,18),M.dark,0,0,z+s*12,null,'scissor');m.userData.s=s;bars.push(m);}
+const act=mk(C(22,1,16),M.steel,0,0,0,null,'scissor');
+const Y=new THREE.Vector3(0,1,0);
+
+// ---------- lift group: deck, bearing, motor, sensor, turntable ----------
+const lift=G();S.add(lift);
+mk(B(1100,30,1100),M.steel,0,15,0,lift,'deck');
+mk(C(200,20),M.dark,0,40,0,lift,'bearing');
+mk(C(60,60,32),M.dark,260,-32,-260,lift,'motor');
+mk(B(30,40,40),M.dark,535,50,0,lift,'sensor');
+const tt=G();tt.position.y=50;lift.add(tt);
+mk(C(500,20,96),M.steel,0,10,0,tt,'table');
+mk(C(488,3,96),M.dark,0,21.5,0,tt,'table');
+mk(B(14,12,24),M.dark,507,10,0,tt,'sensor');
+
+// ---------- mast, clamp, panel ----------
+mk(B(300,15,300),M.steel,0,7.5,-720,null,'mast');
+mk(B(80,1900,80),M.steel,0,950,-720,null,'mast');
+const clamp=G();clamp.position.set(0,1810,-720);S.add(clamp);
+mk(B(130,160,130),M.dark,0,0,0,clamp,'clamp');
+mk(B(60,50,720),M.steel,0,0,360,clamp,'clamp');
+mk(C(15,40,16),M.dark,0,-45,720,clamp,'clamp');
+mk(C(110,20,48),M.dark,0,-75,720,clamp,'clamp');
+mk(B(170,40,40),M.steel,105,1500,-720,null,'panel');
+const pan=mk(B(220,160,60),M.light,200,1500,-680,null,'panel');
+const dc=document.createElement('canvas');dc.width=256;dc.height=128;const dx=dc.getContext('2d');const dtex=new THREE.CanvasTexture(dc);
+const disp=new THREE.Mesh(new THREE.PlaneGeometry(150,75),new THREE.MeshBasicMaterial({map:dtex}));disp.position.set(-20,20,31);pan.add(disp);
+function drawDisp(t,ok){dx.fillStyle='#1a1e22';dx.fillRect(0,0,256,128);dx.fillStyle=ok?'#9dffb0':'#d9e3ea';dx.font='600 30px "Segoe UI",system-ui,sans-serif';dx.textAlign='center';dx.fillText('LAPIS',128,46);dx.font='700 50px "Segoe UI",system-ui,sans-serif';dx.fillText(t,128,104);dtex.needsUpdate=true;}
+drawDisp('0/3');
+const ledM=new THREE.MeshStandardMaterial({color:0x5a5e63,emissive:0x000000});
+const led=new THREE.Mesh(new THREE.SphereGeometry(16,20,14),ledM);led.position.set(80,20,32);pan.add(led);
+function setLed(c){if(!c){ledM.color.set(0x5a5e63);ledM.emissive.set(0);}else{ledM.color.set(c);ledM.emissive.set(c);ledM.emissiveIntensity=.9;}}
+
+// ---------- roll stand, roll, cutter ----------
+mk(B(260,15,260),M.steel,790,7.5,0,null,'rollstand');
+mk(B(60,1750,60),M.steel,790,875,0,null,'rollstand');
+const rg=G();S.add(rg);
+mk(B(110,130,110),M.dark,790,510,0,rg,'rollstand');
+for(const y of[-15,1035])mk(B(230,30,40),M.steel,700,y,0,rg,'rollstand');
+mk(C(15,1080,16),M.dark,600,510,0,rg,'roll');
+const roll=mk(C(75,1000,40),M.light,600,510,0,rg,'roll');
+const cut=G();cut.position.z=160;rg.add(cut);
+mk(B(40,840,6),M.dark,450,430,0,cut,'cutter');
+mk(B(320,20,20),M.steel,620,850,0,cut,'cutter');
+
+// ---------- roller bridge (west) ----------
+for(const z of[-350,350])mk(B(750,50,40),M.steel,-925,115,z,null,'roller');
+for(const x of[-1280,-570])for(const z of[-350,350])mk(C(16,90,12),M.dark,x,45,z,null,'roller');
+for(let i=0;i<8;i++){const r=mk(C(25,680,20),M.light,-1255+i*100,125,0,null,'roller');r.rotation.x=Math.PI/2;}
+
+// ---------- pedal ----------
+mk(B(160,40,260),M.dark,380,20,800,null,'pedal');
+{const p=mk(B(140,12,170),M.steel,380,50,780,null,'pedal');p.rotation.x=-.12;}
+
+// ---------- pallet (context) ----------
+for(let i=0;i<7;i++)mk(B(1000,22,100),M.wood,-1850,133,-550+i*183.3,null,'pallet');
+for(const x of[-2300,-1850,-1400])for(const z of[-550,0,550])mk(B(100,100,100),M.wood,x,72,z,null,'pallet');
+for(const x of[-2300,-1850,-1400])mk(B(100,22,1200),M.wood,x,11,0,null,'pallet');
+
+// ---------- box + wrap layers ----------
+const boxG=G();S.add(boxG);
+const boxMat=new THREE.MeshStandardMaterial({color:0xcbc8c1,roughness:.85,transparent:true,opacity:0});
+const boxM=mk(B(600,800,600),boxMat,0,0,0,boxG,'box');
+mk(B(80,2,604),M.dark,0,401,0,boxG,'box');
+const faces=[];
+for(let L=1;L<=3;L++){const d=7*L,w=600+2*d;
+ [[300+d,0,Math.PI/2],[0,300+d,0],[-300-d,0,Math.PI/2],[0,-300-d,0]].forEach(([x,z,r])=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,800),M.film.clone());m.material.opacity=0;m.position.set(x,0,z);m.rotation.y=r;m.renderOrder=5;boxG.add(m);faces.push(m);});}
+// film web between roll and box
+const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(12),3));wg.setIndex([0,1,2,2,1,3]);
+const web=new THREE.Mesh(wg,M.film.clone());web.material.opacity=.55;web.frustumCulled=false;web.visible=false;web.renderOrder=6;S.add(web);
+const tail=new THREE.Mesh(new THREE.PlaneGeometry(160,800),M.film.clone());tail.material.opacity=.5;tail.visible=false;boxG.add(tail);
+
+// ---------- colours ----------
+const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,metalness:o.m??.2,roughness:o.r??.55});
+const RED=mat(0xc8242a,{m:.15,r:.45}),SIL=mat(0xbfc5cc,{m:.55,r:.35}),BLK=mat(0x2b2e32,{r:.7}),DRK=mat(0x4a4f56,{m:.3,r:.5}),WHT=mat(0xf3f5f7,{r:.6}),YEL=mat(0xf2b21b,{r:.5}),WOOD=mat(0xb98b57,{m:0,r:.9}),CHR=mat(0xdfe3e7,{m:.7,r:.25}),PNL=mat(0xe4e6e9,{r:.6}),TAPE=mat(0xa77d4f,{m:0,r:.8});
+const COL={base:[RED,BLK],scissor:[CHR,DRK],deck:[RED],motor:[BLK,BLK],bearing:[DRK,DRK],table:[RED,BLK],sensor:[BLK,BLK],mast:[SIL,BLK],clamp:[SIL,BLK],panel:[SIL,BLK,PNL],rollstand:[SIL,DRK],roll:[WHT,DRK,WHT],cutter:[SIL,DRK],roller:[SIL,BLK,CHR],pedal:[DRK,YEL],pallet:[WOOD,WOOD,WOOD,WOOD],box:[TAPE,TAPE]};
+const idx=new Map([[M.steel,0],[M.dark,1],[M.light,2],[M.wood,3]]);
+for(const[p,ms]of Object.entries(parts)){for(const m of ms){if(m===boxM||!COL[p])continue;const i=idx.get(m.userData.mat);if(i===undefined)continue;const nm=COL[p][i]||COL[p][0];m.material=nm;m.userData.mat=nm;}}
+boxMat.color.set(0xc69c6d);
+
+// ---------- dimensions ----------
+const dimG=G();S.add(dimG);
+const dimM=new THREE.LineBasicMaterial({color:0x1d2229,depthTest:false,transparent:true});
+function dim(a,b,tk,txt){const g=G();const pts=[a,b,a.clone().add(tk),a.clone().sub(tk),b.clone().add(tk),b.clone().sub(tk)];
+ const l=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([pts[0],pts[1],pts[2],pts[3],pts[4],pts[5]]),dimM);l.renderOrder=19;g.add(l);
+ const s=label(txt);s.position.copy(a).lerp(b,.5);g.add(s);dimG.add(g);return g;}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+dim(V(140,0,-720),V(140,1900,-720),V(40,0,0),'1900');
+dim(V(-600,0,650),V(600,0,650),V(0,0,40),'1200');
+dim(V(-1300,190,-430),V(-550,190,-430),V(0,40,0),'750');
+let dyn=[];
+function dynDims(H){dyn.forEach(g=>{dimG.remove(g);g.traverse(o=>{o.geometry&&o.geometry.dispose();o.material&&o.material.map&&o.material.map.dispose();});});
+ dyn=[dim(V(-660,0,560),V(-660,H,560),V(40,0,0),'H '+H),dim(V(-500,H+40,640),V(500,H+40,640),V(0,40,0),'Ø 1000'),dim(V(700,H+10,180),V(700,H+1010,180),V(40,0,0),'1000')];}
+
+// ---------- height ----------
+const st={H:400,run:false,webOn:false};
+function setH(H){st.H=H;const db=H-70;lift.position.y=db;rg.position.y=H;
+ const hs=db-40,a=Math.asin(Math.min(.999,hs/1000));
+ bars.forEach(b=>{b.position.y=40+hs/2;b.rotation.z=b.userData.s*a;});
+ const p1=V(-380,55,0),p2=V(0,40+hs/2,0),v=p2.clone().sub(p1);act.position.copy(p1).addScaledVector(v,.5);act.scale.set(1,v.length(),1);act.quaternion.setFromUnitVectors(Y,v.normalize());
+ $('hval').textContent=Math.round(H);dynDims(Math.round(H));}
+
+// ---------- tweens ----------
+const tw=[];
+const ease=e=>e<.5?2*e*e:1-(-2*e+2)**2/2;
+function tween(dur,fn,ez=ease){return new Promise(r=>tw.push({t:0,dur,fn,ez,r}));}
+const wait=s=>tween(s,()=>{});
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+// ---------- web update ----------
+const P=V(600,0,0),tmp=V(0,0,0);
+const corners=[[321,321],[321,-321],[-321,321],[-321,-321]];
+function updWeb(){boxG.updateMatrixWorld();let best=null,bt=1e9;
+ for(const[cx,cz]of corners){tmp.set(cx,0,cz);boxG.localToWorld(tmp);const th=Math.atan2(tmp.z-P.z,-(tmp.x-P.x));if(th<bt){bt=th;best=tmp.clone();}}
+ const d=best.clone().sub(P);d.y=0;d.normalize();const A=P.clone().addScaledVector(d,75);
+ const cy=boxG.getWorldPosition(tmp).y,y0=cy-400,y1=cy+400,p=wg.attributes.position.array;
+ p.set([A.x,y0,A.z,A.x,y1,A.z,best.x,y0,best.z,best.x,y1,best.z]);wg.attributes.position.needsUpdate=true;wg.computeBoundingSphere();}
+
+// ---------- steps UI ----------
+const lis=[...document.querySelectorAll('#steps li')];
+function step(i,msg){lis.forEach((l,k)=>{l.className=k<i?'done':k===i?'now':'';});$('stat').textContent=msg;}
+function lock(b){st.run=b;$('bWrap').disabled=b;$('bReset').disabled=b;$('hrng').disabled=b;document.querySelectorAll('.pre button').forEach(x=>x.disabled=b);}
+
+function reset(){S.attach(boxG);boxG.position.set(-1850,544,0);boxG.rotation.set(0,0,0);boxG.visible=false;boxMat.opacity=0;boxMat.transparent=true;
+ tt.rotation.y=0;faces.forEach(f=>f.material.opacity=0);web.visible=false;st.webOn=false;tail.visible=false;cut.position.z=160;clamp.position.y=1810;
+ drawDisp('0/3');setLed(null);lis.forEach(l=>l.className='');$('stat').textContent='Siap';}
+
+async function run(){if(st.run)return;lock(true);reset();const target=+$('hrng').value;
+ step(0,'1 · Box muncul');boxG.visible=true;
+ await tween(.7,t=>{boxMat.opacity=t;boxG.position.y=744-200*t;});boxMat.transparent=false;
+ if(st.H!==150){const h0=st.H;await tween(.8,t=>setH(lerp(h0,150,t)));}
+ await tween(2,t=>{boxG.position.x=lerp(-1850,0,t);boxG.position.y=lerp(544,553,t);});
+ tt.attach(boxG);
+ if(target!==150)await tween(1,t=>setH(lerp(150,target,t)));
+ const top=target+3+800,ca=top+75;
+ await tween(.8,t=>clamp.position.y=lerp(1810,ca,t));
+ step(1,'2 · Wrap 3 lapis');web.visible=true;st.webOn=true;let cnt=0;
+ await tween(7.5,t=>{const rot=t*Math.PI*6;tt.rotation.y=rot;const k=rot/(Math.PI/2);
+  faces.forEach((f,i)=>f.material.opacity=Math.max(0,Math.min(1,k-i))*.4);
+  const c=Math.floor(rot/(Math.PI*2)+1e-6);if(c>cnt){cnt=c;drawDisp(cnt+'/3',cnt===3);setLed(cnt<3?0xffb020:0x22d35b);if(cnt<3)setTimeout(()=>{if(st.run&&cnt<3)setLed(null);},220);}},t=>t);
+ step(2,'3 · Sensor nyala: 3 lapis tercapai');drawDisp('3/3 OK',true);setLed(0x22d35b);await wait(.9);
+ step(3,'4 · Potong wrap');
+ await tween(.7,t=>{cut.position.z=lerp(160,-260,t);if(t>.55&&web.visible){web.visible=false;st.webOn=false;tail.visible=true;}});
+ tail.position.set(321+14,0,-321-14+80);tail.rotation.y=0;
+ await tween(.5,t=>cut.position.z=lerp(-260,160,t));
+ step(4,'5 · Selesai');await tween(.8,t=>clamp.position.y=lerp(ca,1810,t));
+ lis.forEach(l=>l.className='done');$('stat').textContent='Selesai: kardus terbungkus 3 lapis, siap diambil';
+ lock(false);}
+
+// ---------- selection ----------
+const ul=$('parts');
+ul.innerHTML=Object.entries(INFO).map(([k,v])=>`<li><button data-p="${k}"><span class="ic"></span>${v[0]}<span class="id">${v[2]}</span></button></li>`).join('');
+let selP=null;
+function select(p){if(selP)parts[selP].forEach(m=>m.material=m.userData.mat);
+ ul.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+ if(!p||p===selP){selP=null;$('props').innerHTML='<b>Pilih komponen</b><p>Klik nama di daftar atau klik bagian model di layar.</p>';return;}
+ selP=p;parts[p].forEach(m=>{if(m!==boxM)m.material=M.sel;});const v=INFO[p];
+ $('props').innerHTML=`<b>${v[0]}</b><p>${v[1]}</p><p>Ide terkait: ${v[2]}</p>`;}
+ul.addEventListener('click',e=>{const b=e.target.closest('button');if(b)select(b.dataset.p);});
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
+R.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+R.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const r=R.domElement.getBoundingClientRect();
+ mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mp,cam);
+ const h=ray.intersectObjects(pickables.filter(m=>m.visible&&(m.parent!==boxG||boxG.visible)),false)[0];select(h?h.object.userData.part:null);});
+
+// ---------- views ----------
+const home={p:V(3300,2500,3600),t:V(-350,450,0)};
+function view(dir,dist){const t0=ctl.target.clone(),p0=cam.position.clone(),off0=p0.clone().sub(t0),d=dist||off0.length();
+ const t1=dir==='iso'?home.t.clone():t0,off1=dir==='iso'?home.p.clone().sub(home.t):dir.clone().normalize().multiplyScalar(d);
+ const n0=off0.clone().normalize(),n1=off1.clone().normalize(),l0=off0.length(),l1=off1.length();
+ return tween(.6,t=>{const n=n0.clone().lerp(n1,t).normalize();ctl.target.copy(t0).lerp(t1,t);cam.position.copy(ctl.target).addScaledVector(n,lerp(l0,l1,t));});}
+const VIEWS={top:V(0,1,.002),front:V(0,0,1),right:V(1,0,0)};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>view(b.dataset.v==='iso'?'iso':VIEWS[b.dataset.v]));
+
+// ---------- view cube ----------
+const vcR=new THREE.WebGLRenderer({antialias:true,alpha:true});vcR.setPixelRatio(Math.min(devicePixelRatio,2));vcR.setSize(120,120);$('vc').appendChild(vcR.domElement);
+const vcS=new THREE.Scene(),vcC=new THREE.PerspectiveCamera(30,1,.1,100);
+vcS.add(new THREE.HemisphereLight(0xffffff,0x9aa0a8,1.1));
+function faceTex(t){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#e9ecef';x.fillRect(0,0,128,128);x.strokeStyle='#7b828b';x.lineWidth=6;x.strokeRect(3,3,122,122);
+ x.fillStyle='#2b3036';x.font=`700 ${t.length>6?19:22}px "Segoe UI",system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(t,64,66);return new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(c)});}
+const cube=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.5,1.5),['TIMUR','BARAT','ATAS','BAWAH','SELATAN','UTARA'].map(faceTex));vcS.add(cube);
+const ring=new THREE.Mesh(new THREE.RingGeometry(1.25,1.5,48),new THREE.MeshBasicMaterial({color:0x8a9098,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=-.8;vcS.add(ring);
+[['U',0,-1.9],['T',1.9,0],['S',0,1.9],['B',-1.9,0]].forEach(([t,x,z])=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle=t==='U'?'#c8242a':'#2b3036';g.font='700 46px "Segoe UI",system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,32,35);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));s.scale.set(.55,.55,1);s.position.set(x,-.8,z);vcS.add(s);});
+vcR.domElement.addEventListener('click',e=>{const r=vcR.domElement.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mp,vcC);const h=ray.intersectObject(cube)[0];if(h){const n=h.face.normal.clone();if(n.y>.9)n.z=.002;if(n.y<-.9){n.y=-.3;n.z=1;}view(n);}});
+
+// ---------- buttons, slider ----------
+$('bWrap').onclick=run;$('bReset').onclick=()=>{if(!st.run)reset();};
+$('bDim').onclick=e=>{dimG.visible=!dimG.visible;e.currentTarget.setAttribute('aria-pressed',dimG.visible);};
+$('hrng').addEventListener('input',e=>{if(!st.run)setH(+e.target.value);});
+document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{if(st.run)return;const h=+b.dataset.h,h0=st.H;$('hrng').value=h;tween(.6,t=>setH(lerp(h0,h,t)));});
+
+// ---------- resize, scale bar, loop ----------
+function size(){const w=vp.clientWidth,h=vp.clientHeight;R.setSize(w,h,false);R.domElement.style.width=w+'px';R.domElement.style.height=h+'px';cam.aspect=w/h;cam.updateProjectionMatrix();}
+const ro=new ResizeObserver(size);ro.observe(vp);
+function scaleBar(){const d=cam.position.distanceTo(ctl.target),ppm=(vp.clientHeight/2)/(d*Math.tan(cam.fov*Math.PI/360));
+ const L=[50,100,200,500,1000,2000,5000].find(l=>l*ppm>=70)||5000;$('sbar').style.width=Math.round(L*ppm)+'px';$('slab').textContent=L+' mm';}
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ for(let i=tw.length-1;i>=0;i--){const t=tw[i];t.t+=dt;const p=Math.min(1,t.t/t.dur);t.fn(t.ez(p));if(p>=1){tw.splice(i,1);t.r();}}
+ if(st.webOn)updWeb();ctl.update();R.render(S,cam);
+ const off=cam.position.clone().sub(ctl.target).normalize();vcC.position.copy(off).multiplyScalar(6.2);vcC.up.copy(cam.up);vcC.lookAt(0,0,0);vcR.render(vcS,vcC);
+ scaleBar();requestAnimationFrame(loop);}
+
+cam.position.copy(home.p);ctl.target.copy(home.t);ctl.update();
+function start(d){const H0=(d&&+d.H)||400;$('hrng').value=H0;setH(H0);reset();size();requestAnimationFrame(loop);
+ try{window.claude?.hot?.snapshot?.(()=>({H:+$('hrng').value}));}catch(e){}}
+try{window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});}catch(e){start({});}
+}
+}
+</script>
+</body>
+</html>
